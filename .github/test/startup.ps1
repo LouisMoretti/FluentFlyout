@@ -14,6 +14,11 @@ Import-Certificate $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Ou
 Add-AppxPackage $msix -EA Stop
 $pk=Get-AppxPackage *FluentFlyout*; $app="shell:AppsFolder\$($pk.PackageFamilyName)!App"; $exe="$($pk.InstallLocation)\FluentFlyout\FluentFlyout.exe"; $pk.PackageFullName
 $rk='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if(-not (Test-Path $rk)){ New-Item $rk -Force | Out-Null; 'created missing Run key' }
+[xml]$manifest=Get-AppxPackageManifest -Package $pk.PackageFullName
+$task=$manifest.SelectSingleNode("//*[local-name()='Extension' and @Category='windows.startupTask']")
+$marker=$task.GetAttribute('Parameters','http://schemas.microsoft.com/appx/manifest/uap/windows10/10')
+"registered task => $($task.OuterXml)"
+if ($marker -ne '--startup') { throw 'Missing startup argument in installed manifest' }
 # first run shows onboarding, so start once and restart to get a normal state
 Start-Process $app; Start-Sleep 12; Show 'very first run'
 Get-Process FluentFlyout -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2
@@ -48,8 +53,11 @@ else { throw "Unexpected command: $actual" }
 Start-Sleep 5
 Check-Window 'replay observed Run' (-not ($fixed -and $actual.EndsWith('--startup')))
 Stop-Primary
-Start-Primary
-Start-Process $exe '--startup'
+Start-Process $exe
+Start-Sleep 5
+$script:primary=(Get-Process FluentFlyout).Id
+Check-Window 'Run first' $false
+Start-Process $exe $marker
 Start-Sleep 5
 Check-Window 'explicit startup' (-not $fixed)
 Stop-Primary

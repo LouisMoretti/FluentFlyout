@@ -9,22 +9,39 @@ jobs:
   test:
     runs-on: windows-latest
     timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: without-fix, run: "51569245467" }
-          - { name: with-fix, run: "51572829857" }
-    name: ${{ matrix.name }}
+    env:
+      SOLUTION_PATH: FluentFlyout.sln
+      WAP_PROJECT_PATH: FluentFlyoutMSIX\FluentFlyoutMSIX.wapproj
+      CONFIGURATION: "GitHub Release"
+      PLATFORM: x64
+
     steps:
-      - uses: actions/checkout@v6
-      - name: Download package
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh run download ${{ matrix.run }} -R ${{ github.repository }} -n FluentFlyout_2.18.1_x64_Installer -D pkg
-      - name: Test
-        env: { VARIANT: "${{ matrix.name }}" }
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Restore NuGet packages
+        run: nuget restore $env:SOLUTION_PATH
+
+      - name: Extract app version
+        run: |
+          [xml]$manifest = Get-Content 'FluentFlyoutMSIX\Package.appxmanifest'
+          $fullVersion = $manifest.Package.Identity.Version
+          $version = ($fullVersion -split '\.')[0..2] -join '.'
+          echo "APP_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build & Package (MSIX)
+        run: |
+          msbuild $env:WAP_PROJECT_PATH `
+            /p:Configuration=$env:CONFIGURATION `
+            /p:Platform=$env:PLATFORM `
+            /p:UapAppxPackageBuildMode=StoreUpload `
+            /p:AppxPackageDir="$env:GITHUB_WORKSPACE\AppxPackages\\" `
+            /p:AppxPackageSigningEnabled=false `
+
+      - name: Test installed startup registration
         shell: powershell
-        run: .\.github\test\startup.ps1 pkg
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: "shots-${{ matrix.name }}", path: shots }
+        env: { VARIANT: with-fix }
+        run: .\.github\test\startup.ps1 AppxPackages

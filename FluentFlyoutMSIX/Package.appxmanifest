@@ -1,12 +1,13 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap rescap uap10">
 
   <Identity
     Name="unchihugo.FluentFlyout"
@@ -69,7 +70,7 @@
         <uap:SplashScreen Image="Images\SplashScreen.png" />
       </uap:VisualElements>
 		<Extensions>
-			<desktop:Extension Category="windows.startupTask">
+			<desktop:Extension Category="windows.startupTask" uap10:Parameters="--startup">
 				<desktop:StartupTask
 				  TaskId="FluentFlyoutStartup"
 				  Enabled="true"
