@@ -17,14 +17,46 @@ $rk='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if(-not (Test-Path $r
 # first run shows onboarding, so start once and restart to get a normal state
 Start-Process $app; Start-Sleep 12; Show 'very first run'
 Get-Process FluentFlyout -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2
-Start-Process $app; Start-Sleep 12; Show '1. normal start'
-function Real($n){ "$n => real Run value: [$((Get-ItemProperty $rk).FluentFlyout)]" }
-function Inside($n){ $f="$env:PUBLIC\inside.txt"; Remove-Item $f -EA SilentlyContinue
-  try{ Invoke-CommandInDesktopPackage -PackageFamilyName $pk.PackageFamilyName -AppId App -Command cmd.exe -Args "/c reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run > $f 2>&1" -EA Stop; Start-Sleep 4; "$n => inside package: $((Get-Content $f -EA SilentlyContinue) -join ' ')" }catch{ "$n => inside failed: $($_.Exception.Message)" } }
-Real 'started from AppsFolder'; Inside 'started from AppsFolder'
-Get-Process FluentFlyout | Stop-Process -Force; Start-Sleep 2
-Start-Process $exe; Start-Sleep 9; Real 'started from exe path'; Show '1b. start from exe path'
-"$([Environment]::OSVersion.Version)"
-# exactly what the fixed / unfixed app wants in the Run key, launched like Windows does
-Start-Process $exe '--startup'; Start-Sleep 7; Show '2. duplicate with --startup'
-Start-Process $exe; Start-Sleep 7; Show '3. manual duplicate'
+$ErrorActionPreference='Stop'
+function Check-Window($label,$expected) {
+    Show $label
+    $procs=@(Get-Process FluentFlyout)
+    if ($procs.Count -ne 1 -or $procs[0].Id -ne $script:primary) { throw 'Primary process changed' }
+    $visible=[W]::L($script:primary).Contains("'FluentFlyout'")
+    if ($visible -ne $expected) { $script:failures += $label }
+}
+function Start-Primary {
+    Start-Process $app
+    Start-Sleep 7
+    $script:primary=(Get-Process FluentFlyout).Id
+    Check-Window 'primary' $false
+}
+function Stop-Primary {
+    Stop-Process -Id $script:primary -Force
+    Start-Sleep 2
+}
+$script:failures=@()
+$fixed=$env:VARIANT -eq 'with-fix'
+"clean Run after onboarding => [$((Get-ItemProperty $rk).FluentFlyout)]"
+Set-ItemProperty $rk FluentFlyout $exe
+Start-Primary
+$actual=(Get-ItemProperty $rk).FluentFlyout
+"seeded Run after launch => [$actual]"
+if ($actual -eq $exe) { Start-Process $exe }
+elseif ($actual -eq ('"'+$exe+'" --startup')) { Start-Process $exe '--startup' }
+else { throw "Unexpected command: $actual" }
+Start-Sleep 5
+Check-Window 'replay observed Run' (-not ($fixed -and $actual.EndsWith('--startup')))
+Stop-Primary
+Start-Primary
+Start-Process $exe '--startup'
+Start-Sleep 5
+Check-Window 'explicit startup' (-not $fixed)
+Stop-Primary
+Remove-ItemProperty $rk FluentFlyout -ErrorAction SilentlyContinue
+Start-Primary
+"after removal and restart => [$((Get-ItemProperty $rk).FluentFlyout)]"
+Start-Process $app
+Start-Sleep 5
+Check-Window 'manual AppsFolder' $true
+if ($script:failures.Count) { throw "Unexpected windows: $script:failures" }
