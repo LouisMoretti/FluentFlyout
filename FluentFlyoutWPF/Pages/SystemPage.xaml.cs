@@ -4,6 +4,7 @@
 using FluentFlyout.Classes.Settings;
 using FluentFlyoutWPF.Classes.Utils;
 using Microsoft.Win32;
+using Windows.ApplicationModel;
 using NLog;
 using System.Diagnostics;
 using System.IO;
@@ -39,17 +40,17 @@ public partial class SystemPage : Page
         StartupSwitch.IsEnabled = false;
         try
         {
-            var task = await Windows.ApplicationModel.StartupTask.GetAsync("FluentFlyoutStartup");
-            if (enable == true && task.State == Windows.ApplicationModel.StartupTaskState.Disabled)
+            var task = await StartupTask.GetAsync("FluentFlyoutStartup");
+            if (enable == true && task.State == StartupTaskState.Disabled)
                 await task.RequestEnableAsync();
-            else if (enable == false && task.State == Windows.ApplicationModel.StartupTaskState.Enabled)
+            else if (enable == false && task.State == StartupTaskState.Enabled)
                 task.Disable();
 
-            var state = (await Windows.ApplicationModel.StartupTask.GetAsync("FluentFlyoutStartup")).State;
-            SettingsManager.Current.Startup = state is Windows.ApplicationModel.StartupTaskState.Enabled
-                or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
-            StartupSwitch.IsEnabled = state is Windows.ApplicationModel.StartupTaskState.Enabled
-                or Windows.ApplicationModel.StartupTaskState.Disabled;
+            var state = (await StartupTask.GetAsync("FluentFlyoutStartup")).State;
+            SettingsManager.Current.Startup = state is StartupTaskState.Enabled
+                or StartupTaskState.EnabledByPolicy;
+            StartupSwitch.IsEnabled = state is StartupTaskState.Enabled
+                or StartupTaskState.Disabled;
         }
         catch (Exception ex)
         {
