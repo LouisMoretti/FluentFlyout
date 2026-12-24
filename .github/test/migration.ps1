@@ -22,13 +22,32 @@ Set-ItemProperty $rk FluentFlyout $oldExe
 try { Invoke-FluentFlyoutInstall { throw 'expected install failure' } }
 catch { if ($_.Exception.Message -ne 'expected install failure') { throw } }
 Assert-Run 'failed install retains old command' $oldExe
-Invoke-FluentFlyoutInstall { Install-Bundle AppxPackages }
+# Run the shipping batch command, replacing only the interactive VS wizard.
+$stage=New-Item -ItemType Directory -Path 'Installer test\SystemFiles' -Force
+Copy-Item .github/build-files/StartupMigration.ps1 'Installer test'
+$command=Get-Content .github/build-files/FluentFlyout_Installer.bat | Where-Object { $_ -match 'Invoke-FluentFlyoutInstall' }
+if (!$command) { throw 'Missing migration in installer' }
+@($command,'exit /b %errorlevel%') | Set-Content "$stage\install-test.bat" -Encoding ascii
+$env:TEST_BUNDLE=(Get-ChildItem AppxPackages -Recurse -Filter *.msixbundle)[0].FullName
+$cert=(Get-ChildItem AppxPackages -Recurse -Filter *.cer)[0].FullName
+Import-Certificate $cert -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Push-Location $stage
+try {
+    'param([switch]$SkipLoggingTelemetry); exit 7' | Set-Content Add-AppDevPackage.ps1
+    & .\install-test.bat
+    if ($LASTEXITCODE -eq 0) { throw 'Wizard failure not propagated' }
+    Assert-Run 'batch command handles failed wizard' $oldExe
+    'param([switch]$SkipLoggingTelemetry); Add-AppxPackage $env:TEST_BUNDLE -ErrorAction Stop' | Set-Content Add-AppDevPackage.ps1
+    & .\install-test.bat
+    if ($LASTEXITCODE -ne 0) { throw 'Batch command failed' }
+} finally { Pop-Location }
 $pk=Get-FluentFlyoutPackage
 "Upgrade $($old.Version) -> $($pk.Version)"
 if ([version]$pk.Version -le [version]$old.Version) { throw 'Expected upgrade' }
 Assert-Run 'upgrade removes exact previous path' $null
 $backup=Get-Item 'HKCU:\Software\FluentFlyout\StartupMigration'
-if ($backup.GetValue($pk.PackageFullName) -cne $oldExe) { throw 'Backup mismatch' }
+$first=@($backup.GetValueNames() | Where-Object { $_.StartsWith($pk.PackageFullName) })
+if ($first.Count -ne 1 -or $backup.GetValue($first[0]) -cne $oldExe) { throw 'Backup mismatch' }
 'PASS verified backup'
 Invoke-FluentFlyoutInstall {}
 Assert-Run 'second pass is a no-op' $null
@@ -46,6 +65,8 @@ foreach ($cmd in @($exe,('"'+$exe+'"'),('"'+$exe+'" --startup'))) {
     Invoke-FluentFlyoutInstall {}
     Assert-Run 'recognized command removed' $null
 }
+if ($backup.GetValue($first[0]) -cne $oldExe) { throw 'Backup overwritten' }
+'PASS original backup retained after multiple migrations'
 $file="$env:LOCALAPPDATA\Packages\$($pk.PackageFamilyName)\LocalState\switch.txt"
 $errorsFound=@()
 function Test-Switch($mode,$expected) {

@@ -41,8 +41,9 @@ function Invoke-FluentFlyoutInstall([scriptblock]$Install) {
             if ($key.GetValue('FluentFlyout') -cne $legacy -or $key.GetValueKind('FluentFlyout') -ne 'String') { return }
             $backup = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\FluentFlyout\StartupMigration')
             try {
-                $backup.SetValue($package.PackageFullName, $legacy, 'String')
-                if ($backup.GetValue($package.PackageFullName) -cne $legacy) { return }
+                $name = $package.PackageFullName + '-' + [guid]::NewGuid().ToString('N')
+                $backup.SetValue($name, $legacy, 'String')
+                if ($backup.GetValue($name) -cne $legacy) { return }
             } finally { $backup.Dispose() }
             if ($key.GetValue('FluentFlyout') -ceq $legacy -and $key.GetValueKind('FluentFlyout') -eq 'String') {
                 $key.DeleteValue('FluentFlyout', $false)
