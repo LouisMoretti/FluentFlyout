@@ -21,11 +21,40 @@ public partial class SystemPage : Page
         InitializeComponent();
         DataContext = SettingsManager.Current;
         UpdateMonitorList();
+        if (StartupHelper.IsPackaged)
+            Loaded += async (_, _) => await SyncStartupAsync(null);
     }
 
-    private void StartupSwitch_Click(object sender, RoutedEventArgs e)
+    private async void StartupSwitch_Click(object sender, RoutedEventArgs e)
     {
-        SetStartup(StartupSwitch.IsChecked ?? false);
+        bool enable = StartupSwitch.IsChecked == true;
+        if (StartupHelper.IsPackaged)
+            await SyncStartupAsync(enable);
+        else
+            SetStartup(enable);
+    }
+
+    private async System.Threading.Tasks.Task SyncStartupAsync(bool? enable)
+    {
+        StartupSwitch.IsEnabled = false;
+        try
+        {
+            var task = await Windows.ApplicationModel.StartupTask.GetAsync("FluentFlyoutStartup");
+            if (enable == true && task.State == Windows.ApplicationModel.StartupTaskState.Disabled)
+                await task.RequestEnableAsync();
+            else if (enable == false && task.State == Windows.ApplicationModel.StartupTaskState.Enabled)
+                task.Disable();
+
+            var state = (await Windows.ApplicationModel.StartupTask.GetAsync("FluentFlyoutStartup")).State;
+            SettingsManager.Current.Startup = state is Windows.ApplicationModel.StartupTaskState.Enabled
+                or Windows.ApplicationModel.StartupTaskState.EnabledByPolicy;
+            StartupSwitch.IsEnabled = state is Windows.ApplicationModel.StartupTaskState.Enabled
+                or Windows.ApplicationModel.StartupTaskState.Disabled;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Failed to read or change Windows startup task");
+        }
     }
 
     private void SetStartup(bool enable)

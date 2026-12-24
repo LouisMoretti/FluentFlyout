@@ -162,7 +162,7 @@ public partial class MainWindow : MicaWindow
         // RestoreSettings may replace SettingsManager.Current instance, so rebind DataContext.
         DataContext = SettingsManager.Current;
 
-        if (SettingsManager.Current.Startup == true) // add to startup programs if enabled, needs improvement
+        if (!StartupHelper.IsPackaged && SettingsManager.Current.Startup)
         {
             RegistryKey? key = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
             string? executablePath = Environment.ProcessPath;

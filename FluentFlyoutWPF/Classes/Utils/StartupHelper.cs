@@ -8,6 +8,15 @@ namespace FluentFlyoutWPF.Classes.Utils;
 
 internal static class StartupHelper
 {
+    public static bool IsPackaged
+    {
+        get
+        {
+            try { return Package.Current.Id != null; }
+            catch (InvalidOperationException) { return false; }
+        }
+    }
+
     private const string StartupArgument = "--startup";
 
     /// <summary>

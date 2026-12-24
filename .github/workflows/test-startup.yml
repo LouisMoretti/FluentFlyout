@@ -8,7 +8,11 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [original, native]
     env:
       SOLUTION_PATH: FluentFlyout.sln
       WAP_PROJECT_PATH: FluentFlyoutMSIX\FluentFlyoutMSIX.wapproj
@@ -18,6 +22,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Instrument the actual System page in CI only
+        run: |
+          if ('${{ matrix.version }}' -eq 'original') {
+            git fetch --depth=1 origin c77c3e4f0cb4480e3eeb233ab8aa21ab71bc3112
+            git restore --source=FETCH_HEAD -- FluentFlyoutWPF FluentFlyoutMSIX
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          python .github/test/instrument.py
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v3
@@ -43,5 +56,5 @@ jobs:
 
       - name: Test installed startup registration
         shell: powershell
-        env: { VARIANT: with-fix }
+        env: { VARIANT: "${{ matrix.version }}" }
         run: .\.github\test\startup.ps1 AppxPackages
