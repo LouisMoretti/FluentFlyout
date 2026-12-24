@@ -1,0 +1,29 @@
+name: Test double startup
+on:
+  push:
+    branches: [ "test/double-startup" ]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: without-fix, run: "51569245467" }
+          - { name: with-fix, run: "51572829857" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download package
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download ${{ matrix.run }} -R ${{ github.repository }} -n FluentFlyout_2.18.1_x64_Installer -D pkg
+      - name: Test
+        shell: powershell
+        run: .\.github\test\startup.ps1 pkg
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "shots-${{ matrix.name }}", path: shots }
