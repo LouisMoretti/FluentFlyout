@@ -13,6 +13,7 @@ $cer=(Get-ChildItem $dir -Recurse -Filter *.cer)[0].FullName; $msix=(Get-ChildIt
 Import-Certificate $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 Add-AppxPackage $msix -EA Stop
 $pk=Get-AppxPackage *FluentFlyout*; $app="shell:AppsFolder\$($pk.PackageFamilyName)!App"; $exe="$($pk.InstallLocation)\FluentFlyout\FluentFlyout.exe"; $pk.PackageFullName
+$rk='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if(-not (Test-Path $rk)){ New-Item $rk -Force | Out-Null; 'created missing Run key' }
 # first run shows onboarding, so start once and restart to get a normal state
 Start-Process $app; Start-Sleep 12; Show 'very first run'
 Get-Process FluentFlyout -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2
