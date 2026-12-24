@@ -86,6 +86,7 @@ jobs:
             Where-Object { $_.Name -like '*_Test' } | Select-Object -First 1
           Move-Item $testFolder.FullName "$outDir\SystemFiles"
           Copy-Item ".github\build-files\FluentFlyout_Installer.bat" "$outDir\"
+          Copy-Item ".github\build-files\StartupMigration.ps1" "$outDir\"
           Copy-Item ".github\build-files\README.txt" "$outDir\"
 
       - name: Upload artifact

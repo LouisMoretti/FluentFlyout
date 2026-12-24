@@ -20,7 +20,7 @@ IF NOT EXIST "%~dp0SystemFiles\Add-AppDevPackage.ps1" (
 cd /d "%~dp0SystemFiles"
 
 :: Run the VS generated script from SystemFiles
-PowerShell -NoProfile -ExecutionPolicy Bypass -Command "& './Add-AppDevPackage.ps1' -SkipLoggingTelemetry"
+PowerShell -NoProfile -ExecutionPolicy Bypass -Command ". '../StartupMigration.ps1'; Invoke-FluentFlyoutInstall { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File './Add-AppDevPackage.ps1' -SkipLoggingTelemetry; if ($LASTEXITCODE -ne 0) { throw 'Package installation failed' } }"
 
 IF %ERRORLEVEL% NEQ 0 (
     ECHO.
