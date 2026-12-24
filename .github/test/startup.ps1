@@ -18,7 +18,13 @@ $rk='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if(-not (Test-Path $r
 Start-Process $app; Start-Sleep 12; Show 'very first run'
 Get-Process FluentFlyout -EA SilentlyContinue | Stop-Process -Force; Start-Sleep 2
 Start-Process $app; Start-Sleep 12; Show '1. normal start'
-$run=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').FluentFlyout; "Run key: $run"
-if($run){ (New-Object -ComObject WScript.Shell).Run($(if($run[0] -eq '"'){$run}else{"`"$run`""})) | Out-Null; Start-Sleep 7; Show '2. second launch from Run key' }
-Start-Process $exe; Start-Sleep 7; Show '3. manual launch'
-Get-WinEvent -FilterHashtable @{LogName='Application';Id=1026} -EA SilentlyContinue | ? Message -match FluentFlyout | select -First 1 | % Message
+function Real($n){ "$n => real Run value: [$((Get-ItemProperty $rk).FluentFlyout)]" }
+function Inside($n){ $f="$env:PUBLIC\inside.txt"; Remove-Item $f -EA SilentlyContinue
+  try{ Invoke-CommandInDesktopPackage -PackageFamilyName $pk.PackageFamilyName -AppId App -Command cmd.exe -Args "/c reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run > $f 2>&1" -EA Stop; Start-Sleep 4; "$n => inside package: $((Get-Content $f -EA SilentlyContinue) -join ' ')" }catch{ "$n => inside failed: $($_.Exception.Message)" } }
+Real 'started from AppsFolder'; Inside 'started from AppsFolder'
+Get-Process FluentFlyout | Stop-Process -Force; Start-Sleep 2
+Start-Process $exe; Start-Sleep 9; Real 'started from exe path'; Show '1b. start from exe path'
+"$([Environment]::OSVersion.Version)"
+# exactly what the fixed / unfixed app wants in the Run key, launched like Windows does
+Start-Process $exe '--startup'; Start-Sleep 7; Show '2. duplicate with --startup'
+Start-Process $exe; Start-Sleep 7; Show '3. manual duplicate'
