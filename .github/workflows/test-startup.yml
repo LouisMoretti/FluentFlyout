@@ -1,7 +1,7 @@
-name: Test double startup
+name: Store startup migration audit
 on:
   push:
-    branches: [ "test/double-startup" ]
+    branches: [ "test/store-startup" ]
 permissions:
   contents: read
   actions: read
@@ -16,12 +16,16 @@ jobs:
     env:
       SOLUTION_PATH: FluentFlyout.sln
       WAP_PROJECT_PATH: FluentFlyoutMSIX\FluentFlyoutMSIX.wapproj
-      CONFIGURATION: "GitHub Release"
+      CONFIGURATION: "Release"
       PLATFORM: x64
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Download previous Store configuration
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 51569245467 -R LouisMoretti/FluentFlyout -n FluentFlyout_2.18.1_x64_Release -D previous
 
       - name: Instrument the actual System page in CI only
         run: |
@@ -57,4 +61,4 @@ jobs:
       - name: Test installed startup registration
         shell: powershell
         env: { VARIANT: "${{ matrix.version }}" }
-        run: .\.github\test\startup.ps1 AppxPackages
+        run: .\.github\test\store.ps1

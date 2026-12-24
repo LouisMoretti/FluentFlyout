@@ -24,7 +24,7 @@ public partial class SystemPage
             }
             var task = await StartupTask.GetAsync("FluentFlyoutStartup");
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            File.WriteAllText(path, $"{mode} UI={page.StartupSwitch.IsChecked} interactive={page.StartupSwitch.IsEnabled} MSIX={task.State} privateRun=[{key?.GetValue("FluentFlyout")}]");
+            File.WriteAllText(path, $"{mode} UI={page.StartupSwitch.IsChecked} interactive={page.StartupSwitch.IsEnabled} MSIX={task.State} packageView=[{key?.GetValue("FluentFlyout")}]");
         }
         catch (Exception ex) { File.WriteAllText(path, "ERROR " + ex); }
         Environment.Exit(0);

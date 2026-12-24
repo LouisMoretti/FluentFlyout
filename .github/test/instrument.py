@@ -12,3 +12,7 @@ p.write_text(s.replace(anchor, """
         }
 """ + anchor),encoding="utf-8")
 Path("FluentFlyoutWPF/Pages/Probe.cs").write_bytes(Path(".github/test/Probe.cs").read_bytes())
+
+# Distinct package version only on the disposable CI machine.
+manifest=Path("FluentFlyoutMSIX/Package.appxmanifest")
+manifest.write_bytes(manifest.read_bytes().replace(b'Version="2.18.1.0"',b'Version="2.18.2.0"'))
